@@ -1,0 +1,1419 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexTune — Apex Racing Tuning Calculator</title>
+  <!-- PWA Manifest & Theme Hooks -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0b0f17" />
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          },
+          colors: {
+            raceRed: '#E11D48',
+            raceBlue: '#2563EB',
+            slateDark: '#0B0F17',
+            cardDark: '#121826',
+            borderDark: '#1E293B'
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Custom minimalist range sliders for mobile-first touch feel */
+    input[type="range"].tune-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"].tune-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #E11D48;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    input[type="range"].tune-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #E11D48;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    }
+    .gauge-bar-fill {
+      transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-[#0B0F17] dark:text-slate-100 font-sans antialiased min-h-screen transition-colors duration-200">
+
+  <!-- Sticky Top App Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-[#0B0F17]/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-2.5 h-8 rounded-full bg-gradient-to-b from-rose-600 to-blue-600"></div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">
+            APEX<span class="text-rose-600">TUNE</span>
+          </h1>
+          <p class="text-[11px] font-medium uppercase tracking-widest text-slate-500 dark:text-slate-400">
+            Apex Racing Calculator
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span
+          id="dataSourceBadge"
+          title="Active car & track data source"
+          class="text-[11px] font-mono font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300"
+        >
+          Source: Built-in
+        </span>
+        <button
+          id="syncCarsBtn"
+          type="button"
+          class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-blue-500 transition text-xs font-semibold flex items-center gap-1.5"
+          title="Reload external cars.json"
+        >
+          <span id="syncIcon">↻</span>
+          <span class="hidden sm:inline" id="syncLabel">Sync Cars</span>
+        </button>
+        <button
+          id="themeToggleBtn"
+          type="button"
+          class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:border-rose-500 transition text-xs font-semibold flex items-center gap-1.5"
+          aria-label="Toggle Theme"
+        >
+          <span id="themeIcon">☀️</span>
+          <span class="hidden sm:inline" id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Responsive Container -->
+  <main class="max-w-6xl mx-auto px-4 py-5 pb-20">
+    <!-- Toast Notification Banner (No alert() used) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl border border-slate-700 dark:border-slate-200 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span id="toastText">Copied!</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT COLUMN: Inputs (Car, Track, Driving Style) -->
+      <section class="lg:col-span-5 space-y-4">
+
+        <!-- 1. Car Configuration Card -->
+        <div class="rounded-2xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-rose-600 rounded-full"></span>
+              1. Car Configuration
+            </h2>
+            <span id="powerToWeightBadge" class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+              2.77 kg/hp
+            </span>
+          </div>
+
+          <!-- Preset Selector -->
+          <div class="mb-3">
+            <label for="carPreset" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Select Car Preset (or Saved Custom)
+            </label>
+            <select
+              id="carPreset"
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"
+            ></select>
+          </div>
+
+          <!-- Car Name & Drivetrain -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label for="carName" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                Car Name
+              </label>
+              <input
+                id="carName"
+                type="text"
+                placeholder="e.g. Custom S15"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+            <div>
+              <label for="drivetrain" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                Drivetrain
+              </label>
+              <select
+                id="drivetrain"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500"
+              >
+                <option value="FWD">FWD (Front-Wheel)</option>
+                <option value="RWD">RWD (Rear-Wheel)</option>
+                <option value="AWD">AWD (All-Wheel)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Numeric Specs -->
+          <div class="grid grid-cols-3 gap-2.5 mb-3">
+            <div>
+              <label for="weightKg" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                Weight (kg)
+              </label>
+              <input
+                id="weightKg"
+                type="number"
+                min="650"
+                max="2600"
+                step="10"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+            <div>
+              <label for="horsepower" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                Power (hp)
+              </label>
+              <input
+                id="horsepower"
+                type="number"
+                min="80"
+                max="2000"
+                step="5"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+            <div>
+              <label for="frontWeightPct" class="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                Front Bias %
+              </label>
+              <input
+                id="frontWeightPct"
+                type="number"
+                min="35"
+                max="70"
+                step="1"
+                class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+          </div>
+
+          <!-- Suspension Tier -->
+          <div class="mb-4">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+              Suspension Upgrade Tier
+            </label>
+            <div class="grid grid-cols-4 gap-1.5" id="tierButtons">
+              <button type="button" data-tier="stock" class="tier-btn py-2 px-1 rounded-xl text-xs font-bold border transition">Stock</button>
+              <button type="button" data-tier="street" class="tier-btn py-2 px-1 rounded-xl text-xs font-bold border transition">Street</button>
+              <button type="button" data-tier="sport" class="tier-btn py-2 px-1 rounded-xl text-xs font-bold border transition">Sport</button>
+              <button type="button" data-tier="race" class="tier-btn py-2 px-1 rounded-xl text-xs font-bold border transition">Race</button>
+            </div>
+          </div>
+
+          <!-- Save / Delete Custom Car -->
+          <div class="flex items-center gap-2">
+            <button
+              id="saveCustomCarBtn"
+              type="button"
+              class="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold tracking-wide transition shadow-sm"
+            >
+              + Save Custom Car
+            </button>
+            <button
+              id="deleteCustomCarBtn"
+              type="button"
+              class="hidden py-2.5 px-3 rounded-xl border border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold transition"
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Track & Driving Style Card -->
+        <div class="rounded-2xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2 mb-3">
+            <span class="w-1.5 h-4 bg-blue-600 rounded-full"></span>
+            2. Track & Driving Style
+          </h2>
+
+          <div class="mb-3">
+            <label for="trackSelect" class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              Target Race Track / Map
+            </label>
+            <select
+              id="trackSelect"
+              class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500"
+            ></select>
+            <p id="trackDesc" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5"></p>
+          </div>
+
+          <!-- Driving Style Toggle -->
+          <div class="mb-4">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+              Driving Style
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                id="styleGripBtn"
+                type="button"
+                class="py-2.5 rounded-xl text-xs font-bold border transition"
+              >
+                Grip Racing
+              </button>
+              <button
+                id="styleDriftBtn"
+                type="button"
+                class="py-2.5 rounded-xl text-xs font-bold border transition"
+              >
+                Drift Setup
+              </button>
+            </div>
+          </div>
+
+          <!-- Fine-Tune Feel Slider -->
+          <div>
+            <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+              <span class="text-blue-600 dark:text-blue-400">Tight (Stable)</span>
+              <span id="feelLabel" class="font-mono text-slate-600 dark:text-slate-300">Neutral (0)</span>
+              <span class="text-rose-600 dark:text-rose-400">Loose (Agile)</span>
+            </div>
+            <input
+              id="feelSlider"
+              type="range"
+              min="-5"
+              max="5"
+              step="1"
+              value="0"
+              class="tune-slider bg-gradient-to-r from-blue-600 via-slate-400 to-rose-600"
+            />
+          </div>
+        </div>
+
+        <!-- Utility Action Buttons -->
+        <div class="grid grid-cols-3 gap-2">
+          <button
+            id="copyTuneBtn"
+            type="button"
+            class="py-2.5 px-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-bold hover:opacity-90 transition shadow-sm"
+          >
+            Copy Tune
+          </button>
+          <button
+            id="exportJsonBtn"
+            type="button"
+            class="py-2.5 px-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121826] text-xs font-bold hover:border-blue-500 transition"
+          >
+            Export JSON
+          </button>
+          <button
+            id="resetBtn"
+            type="button"
+            class="py-2.5 px-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#121826] text-xs font-bold text-slate-600 dark:text-slate-400 hover:border-rose-500 hover:text-rose-500 transition"
+          >
+            Reset
+          </button>
+        </div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: Live Tuning Outputs -->
+      <section class="lg:col-span-7 space-y-4">
+
+        <!-- Actionable Tuning Tip Banner -->
+        <div class="rounded-2xl bg-gradient-to-r from-rose-600/10 via-transparent to-blue-600/10 border border-rose-500/20 dark:border-slate-700 p-4">
+          <div class="flex items-start gap-3">
+            <div class="w-8 h-8 shrink-0 rounded-xl bg-rose-600 text-white flex items-center justify-center font-extrabold text-sm">
+              i
+            </div>
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 mb-0.5">
+                Track & Chassis Note
+              </h3>
+              <p id="tuningTipText" class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3A. Suspension Output Card -->
+        <div class="rounded-2xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-rose-600 rounded-full"></span>
+              Suspension Setup
+            </h2>
+            <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Front / Rear</span>
+          </div>
+
+          <div class="space-y-4" id="suspensionOutputs">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+
+        <!-- 3B. Differential & Drivetrain Output Card -->
+        <div class="rounded-2xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-blue-600 rounded-full"></span>
+              Differential & Drivetrain
+            </h2>
+            <span id="diffBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-blue-600/15 text-blue-600 dark:text-blue-400">
+              RWD
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" id="diffOutputs">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+
+        <!-- 3C. Engine, Gearing & Aero Output Card -->
+        <div class="rounded-2xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+          <h2 class="text-sm font-bold uppercase tracking-wider flex items-center gap-2 mb-4">
+            <span class="w-1.5 h-4 bg-emerald-500 rounded-full"></span>
+            Gearing & Aero Balance
+          </h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="aeroGearingOutputs">
+            <!-- Dynamically populated by JS -->
+          </div>
+        </div>
+
+        <!-- Collapsible JSON Output Viewer -->
+        <div id="jsonModal" class="hidden rounded-2xl bg-white dark:bg-[#121826] border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider">Developer JSON Schema</h3>
+            <div class="flex items-center gap-2">
+              <button id="copyJsonBtn" type="button" class="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline">
+                Copy JSON
+              </button>
+              <button id="downloadJsonBtn" type="button" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+                Download .json
+              </button>
+              <button id="closeJsonBtn" type="button" class="text-[11px] font-bold text-slate-500 hover:text-rose-500">
+                Close
+              </button>
+            </div>
+          </div>
+          <pre id="jsonOutput" class="text-[11px] font-mono bg-slate-100 dark:bg-slate-950 p-3 rounded-xl overflow-x-auto max-h-64 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-800"></pre>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * ApexTune — Physics-Based Tuning Calculator Logic
+     * Stores custom cars in localStorage so the app stays future-proof across game updates.
+     */
+    const STORAGE_KEY = 'apextune_custom_cars_v1';
+    const EXTERNAL_CARS_URL = './cars.json';
+    const CACHED_CARS_KEY = 'apextune_cached_cars_json_v1';
+    const FETCH_TIMEOUT_MS = 4500;
+
+    // Default representative presets
+    const DEFAULT_CARS = [
+      {
+        id: 'preset_fwd_hatch',
+        name: 'Lightweight FWD Hatchback',
+        drivetrain: 'FWD',
+        weightKg: 1150,
+        horsepower: 415,
+        frontWeightPct: 61,
+        tier: 'race',
+        isPreset: true
+      },
+      {
+        id: 'preset_rwd_sports',
+        name: 'Front-Engine RWD Sports',
+        drivetrain: 'RWD',
+        weightKg: 1380,
+        horsepower: 480,
+        frontWeightPct: 53,
+        tier: 'race',
+        isPreset: true
+      },
+      {
+        id: 'preset_mr_supercar',
+        name: 'Mid-Engine RWD Supercar',
+        drivetrain: 'RWD',
+        weightKg: 1420,
+        horsepower: 620,
+        frontWeightPct: 42,
+        tier: 'race',
+        isPreset: true
+      },
+      {
+        id: 'preset_awd_perf',
+        name: 'AWD Performance Coupe',
+        drivetrain: 'AWD',
+        weightKg: 1490,
+        horsepower: 550,
+        frontWeightPct: 56,
+        tier: 'race',
+        isPreset: true
+      }
+    ];
+
+    // Track profiles modeled after Apex Racing maps
+    const DEFAULT_TRACKS = [
+      {
+        id: 'ebisu_minami',
+        name: 'Ebisu Minami',
+        surface: 'Technical / Medium Bump',
+        desc: 'Tight transitions and jumps; needs responsive turn-in, compliant rebound, and shorter gears.',
+        bumpiness: 0.65,
+        speedLevel: 0.40,
+        rideHeightBaseMm: 12,
+        springMult: 0.96,
+        finalDriveBias: 0.35
+      },
+      {
+        id: 'angeles_crest',
+        name: 'Angeles Crest Highway',
+        surface: 'Touge / High Bump',
+        desc: 'Uneven canyon asphalt with elevation changes; softer springs and higher clearance prevent bottoming out.',
+        bumpiness: 0.90,
+        speedLevel: 0.60,
+        rideHeightBaseMm: 22,
+        springMult: 0.84,
+        finalDriveBias: 0.10
+      },
+      {
+        id: 'sunset_city',
+        name: 'Sunset City',
+        surface: 'Street / Mixed',
+        desc: 'Balanced street corners and medium straights; versatile middle-ground suspension and gearing.',
+        bumpiness: 0.50,
+        speedLevel: 0.65,
+        rideHeightBaseMm: 10,
+        springMult: 1.00,
+        finalDriveBias: 0.00
+      },
+      {
+        id: 'la_freeway',
+        name: 'LA Freeway / Highway',
+        surface: 'High-Speed / Smooth',
+        desc: 'Long flat pulls and sweeping bends; stiff springs, low ride height, and taller final drive maximize top speed.',
+        bumpiness: 0.20,
+        speedLevel: 0.95,
+        rideHeightBaseMm: -5,
+        springMult: 1.16,
+        finalDriveBias: -0.45
+      },
+      {
+        id: 'technical_circuit',
+        name: 'Technical Circuit',
+        surface: 'Flat / High Grip',
+        desc: 'Smooth FIA-style asphalt; aggressive negative camber, stiff roll control, and balanced aero.',
+        bumpiness: 0.15,
+        speedLevel: 0.72,
+        rideHeightBaseMm: -8,
+        springMult: 1.22,
+        finalDriveBias: 0.15
+      }
+    ];
+
+    const TIER_MULTIPLIERS = {
+      stock:  { stiffness: 0.70, damper: 0.75, camberMax: 1.5, dropLimit: 0 },
+      street: { stiffness: 0.85, damper: 0.88, camberMax: 2.5, dropLimit: 10 },
+      sport:  { stiffness: 1.00, damper: 1.00, camberMax: 3.5, dropLimit: 18 },
+      race:   { stiffness: 1.15, damper: 1.12, camberMax: 4.5, dropLimit: 25 }
+    };
+
+    // App State
+    let state = {
+      selectedCarId: DEFAULT_CARS[1].id,
+      carName: DEFAULT_CARS[1].name,
+      drivetrain: DEFAULT_CARS[1].drivetrain,
+      weightKg: DEFAULT_CARS[1].weightKg,
+      horsepower: DEFAULT_CARS[1].horsepower,
+      frontWeightPct: DEFAULT_CARS[1].frontWeightPct,
+      tier: DEFAULT_CARS[1].tier,
+      trackId: 'ebisu_minami',
+      drivingStyle: 'grip', // 'grip' | 'drift'
+      feel: 0 // -5 (Tight) to +5 (Loose)
+    };
+
+    let customCars = loadCustomCars();
+    let activePresetCars = DEFAULT_CARS.map(c => ({ ...c, isPreset: true }));
+    let activeTracks = DEFAULT_TRACKS.map(t => ({ ...t }));
+    let dataSourceMode = 'builtin'; // 'external' | 'cached' | 'builtin'
+    let lastGeneratedTune = null;
+
+    // Helper: Safe clamp
+    function clamp(val, min, max) {
+      return Math.min(Math.max(val, min), max);
+    }
+
+    // Helper: Round
+    function r1(val) {
+      return Math.round(val * 10) / 10;
+    }
+
+    function loadCustomCars() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveCustomCarsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(customCars));
+      } catch (e) {
+        showToast('Could not save to local storage.');
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function setDataSourceBadge(mode, detail = '') {
+      dataSourceMode = mode;
+      const badge = document.getElementById('dataSourceBadge');
+      if (!badge) return;
+
+      const styles = {
+        external: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        cached:   'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+        builtin:  'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+      };
+      const labels = {
+        external: 'External JSON',
+        cached:   'Cached JSON',
+        builtin:  'Built-in Fallback'
+      };
+
+      badge.className = `text-[11px] font-mono font-semibold px-2.5 py-1.5 rounded-xl border ${styles[mode] || styles.builtin}`;
+      badge.textContent = labels[mode] || 'Built-in Fallback';
+      badge.title = detail || `Active source: ${badge.textContent}`;
+    }
+
+    /**
+     * Validates external cars.json structure before accepting it.
+     * Supports either { cars: [...], tracks?: [...] } or a top-level array of cars.
+     */
+    function validateAndNormalizeExternalData(payload) {
+      const rawCars = Array.isArray(payload) ? payload : payload?.cars;
+      if (!Array.isArray(rawCars) || rawCars.length === 0) {
+        throw new Error('cars.json must contain a non-empty "cars" array.');
+      }
+
+      const validDrivetrains = new Set(['FWD', 'RWD', 'AWD']);
+      const validTiers = new Set(['stock', 'street', 'sport', 'race']);
+
+      const normalizedCars = rawCars
+        .map((car, idx) => {
+          if (!car || typeof car !== 'object') return null;
+          const name = typeof car.name === 'string' && car.name.trim() ? car.name.trim() : null;
+          const drivetrain = typeof car.drivetrain === 'string' ? car.drivetrain.toUpperCase() : null;
+          const weightKg = Number(car.weightKg ?? car.weight_kg);
+          const horsepower = Number(car.horsepower ?? car.hp);
+          const frontWeightPct = Number(car.frontWeightPct ?? car.front_weight_pct ?? (car.weight_distribution_front ? car.weight_distribution_front * 100 : 52));
+          const rawTier = typeof car.tier === 'string' ? car.tier.toLowerCase() : 'race';
+
+          if (!name || !validDrivetrains.has(drivetrain)) return null;
+          if (!Number.isFinite(weightKg) || weightKg < 500 || weightKg > 3500) return null;
+          if (!Number.isFinite(horsepower) || horsepower < 50 || horsepower > 3000) return null;
+          if (!Number.isFinite(frontWeightPct) || frontWeightPct < 30 || frontWeightPct > 75) return null;
+
+          return {
+            id: typeof car.id === 'string' && car.id.trim() ? car.id.trim() : `ext_car_${idx}`,
+            name,
+            drivetrain,
+            weightKg: Math.round(weightKg),
+            horsepower: Math.round(horsepower),
+            frontWeightPct: Math.round(frontWeightPct),
+            tier: validTiers.has(rawTier) ? rawTier : 'race',
+            isPreset: true
+          };
+        })
+        .filter(Boolean);
+
+      if (normalizedCars.length === 0) {
+        throw new Error('No valid car entries found in cars.json.');
+      }
+
+      let normalizedTracks = DEFAULT_TRACKS.map(t => ({ ...t }));
+      if (Array.isArray(payload?.tracks) && payload.tracks.length > 0) {
+        const parsedTracks = payload.tracks
+          .map((t, idx) => {
+            if (!t || typeof t !== 'object' || typeof t.name !== 'string' || !t.name.trim()) return null;
+            return {
+              id: typeof t.id === 'string' && t.id.trim() ? t.id.trim() : `ext_track_${idx}`,
+              name: t.name.trim(),
+              surface: typeof t.surface === 'string' ? t.surface : 'Custom Track',
+              desc: typeof t.desc === 'string' ? t.desc : 'Loaded from external cars.json.',
+              bumpiness: clamp(Number(t.bumpiness ?? t.surface_bumpiness ?? 0.5), 0, 1),
+              speedLevel: clamp(Number(t.speedLevel ?? 0.6), 0, 1),
+              rideHeightBaseMm: clamp(Number(t.rideHeightBaseMm ?? t.ride_height_offset_mm ?? 10), -25, 35),
+              springMult: clamp(Number(t.springMult ?? t.spring_multiplier ?? 1.0), 0.6, 1.5),
+              finalDriveBias: clamp(Number(t.finalDriveBias ?? 0), -0.8, 0.8)
+            };
+          })
+          .filter(Boolean);
+        if (parsedTracks.length > 0) {
+          normalizedTracks = parsedTracks;
+        }
+      }
+
+      return { cars: normalizedCars, tracks: normalizedTracks };
+    }
+
+    function loadCachedExternalData() {
+      try {
+        const raw = localStorage.getItem(CACHED_CARS_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return validateAndNormalizeExternalData(parsed.payload ?? parsed);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveCachedExternalData(payload) {
+      try {
+        localStorage.setItem(CACHED_CARS_KEY, JSON.stringify({
+          savedAt: new Date().toISOString(),
+          payload
+        }));
+      } catch (e) {
+        // Ignore storage quota errors
+      }
+    }
+
+    async function loadExternalCarsAndTracks({ showFeedback = false } = {}) {
+      const syncBtn = document.getElementById('syncCarsBtn');
+      const syncIcon = document.getElementById('syncIcon');
+      if (syncBtn) syncBtn.disabled = true;
+      if (syncIcon) syncIcon.classList.add('animate-spin');
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+      try {
+        const res = await fetch(`${EXTERNAL_CARS_URL}?t=${Date.now()}`, {
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const json = await res.json();
+        const normalized = validateAndNormalizeExternalData(json);
+
+        activePresetCars = normalized.cars;
+        activeTracks = normalized.tracks;
+        saveCachedExternalData(json);
+        setDataSourceBadge('external', `Loaded ${normalized.cars.length} cars from ${EXTERNAL_CARS_URL}`);
+
+        if (showFeedback) {
+          showToast(`Synced ${normalized.cars.length} cars from cars.json`);
+        }
+      } catch (err) {
+        const cached = loadCachedExternalData();
+        if (cached) {
+          activePresetCars = cached.cars;
+          activeTracks = cached.tracks;
+          setDataSourceBadge('cached', `Offline/error (${err.message}); using cached cars.json`);
+          if (showFeedback) {
+            showToast('Using cached cars.json (offline/unreachable)');
+          }
+        } else {
+          activePresetCars = DEFAULT_CARS.map(c => ({ ...c, isPreset: true }));
+          activeTracks = DEFAULT_TRACKS.map(t => ({ ...t }));
+          setDataSourceBadge('builtin', `Using built-in fallback (${err.message})`);
+          if (showFeedback) {
+            showToast('Using built-in fallback cars & tracks');
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+        if (syncBtn) syncBtn.disabled = false;
+        if (syncIcon) syncIcon.classList.remove('animate-spin');
+      }
+
+      // Keep selection valid if the active preset ID is no longer in the list
+      const allAvailable = [...activePresetCars, ...customCars];
+      if (state.selectedCarId !== '__custom__' && !allAvailable.some(c => c.id === state.selectedCarId)) {
+        const fallback = activePresetCars[0];
+        state.selectedCarId = fallback.id;
+        state.carName = fallback.name;
+        state.drivetrain = fallback.drivetrain;
+        state.weightKg = fallback.weightKg;
+        state.horsepower = fallback.horsepower;
+        state.frontWeightPct = fallback.frontWeightPct;
+        state.tier = fallback.tier || 'race';
+      }
+
+      if (!activeTracks.some(t => t.id === state.trackId)) {
+        state.trackId = activeTracks[0].id;
+      }
+
+      renderCarPresets();
+      populateTracks();
+      syncInputsFromState();
+      calculateTune();
+    }
+
+    // Populate Car Preset Dropdown
+    function renderCarPresets() {
+      const select = document.getElementById('carPreset');
+      select.innerHTML = '';
+
+      const presetGroup = document.createElement('optgroup');
+      presetGroup.label = dataSourceMode === 'external'
+        ? 'External cars.json Presets'
+        : dataSourceMode === 'cached'
+          ? 'Cached cars.json Presets'
+          : 'Built-in Car Presets';
+      activePresetCars.forEach(car => {
+        const opt = document.createElement('option');
+        opt.value = car.id;
+        opt.textContent = `${car.name} (${car.drivetrain} • ${car.horsepower}hp)`;
+        presetGroup.appendChild(opt);
+      });
+      select.appendChild(presetGroup);
+
+      if (customCars.length > 0) {
+        const customGroup = document.createElement('optgroup');
+        customGroup.label = 'Saved Custom Cars';
+        customCars.forEach(car => {
+          const opt = document.createElement('option');
+          opt.value = car.id;
+          opt.textContent = `${car.name} (${car.drivetrain} • ${car.horsepower}hp)`;
+          customGroup.appendChild(opt);
+        });
+        select.appendChild(customGroup);
+      }
+
+      const newOpt = document.createElement('option');
+      newOpt.value = '__custom__';
+      newOpt.textContent = '+ Custom Car (Manual Entry)';
+      select.appendChild(newOpt);
+
+      select.value = state.selectedCarId;
+      toggleDeleteBtn();
+    }
+
+    function toggleDeleteBtn() {
+      const isSavedCustom = customCars.some(c => c.id === state.selectedCarId);
+      const delBtn = document.getElementById('deleteCustomCarBtn');
+      if (isSavedCustom) {
+        delBtn.classList.remove('hidden');
+      } else {
+        delBtn.classList.add('hidden');
+      }
+    }
+
+    function populateTracks() {
+      const select = document.getElementById('trackSelect');
+      select.innerHTML = '';
+      activeTracks.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = `${t.name} — ${t.surface}`;
+        select.appendChild(opt);
+      });
+      select.value = state.trackId;
+    }
+
+    function syncInputsFromState() {
+      document.getElementById('carName').value = state.carName;
+      document.getElementById('drivetrain').value = state.drivetrain;
+      document.getElementById('weightKg').value = state.weightKg;
+      document.getElementById('horsepower').value = state.horsepower;
+      document.getElementById('frontWeightPct').value = state.frontWeightPct;
+      document.getElementById('trackSelect').value = state.trackId;
+      document.getElementById('feelSlider').value = state.feel;
+
+      // Tier buttons active style
+      document.querySelectorAll('.tier-btn').forEach(btn => {
+        const active = btn.dataset.tier === state.tier;
+        btn.className = active
+          ? 'tier-btn py-2 px-1 rounded-xl text-xs font-bold border border-rose-600 bg-rose-600 text-white transition'
+          : 'tier-btn py-2 px-1 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-rose-400 transition';
+      });
+
+      // Style buttons active style
+      const gripBtn = document.getElementById('styleGripBtn');
+      const driftBtn = document.getElementById('styleDriftBtn');
+      if (state.drivingStyle === 'grip') {
+        gripBtn.className = 'py-2.5 rounded-xl text-xs font-bold border border-blue-600 bg-blue-600 text-white transition';
+        driftBtn.className = 'py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-rose-400 transition';
+      } else {
+        driftBtn.className = 'py-2.5 rounded-xl text-xs font-bold border border-rose-600 bg-rose-600 text-white transition';
+        gripBtn.className = 'py-2.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:border-blue-400 transition';
+      }
+    }
+
+    /**
+     * Core Physics-Based Calculation Engine
+     */
+    function calculateTune() {
+      const track = activeTracks.find(t => t.id === state.trackId) || activeTracks[0];
+      const tierInfo = TIER_MULTIPLIERS[state.tier] || TIER_MULTIPLIERS.race;
+
+      const weight = clamp(Number(state.weightKg) || 1300, 650, 2600);
+      const hp = clamp(Number(state.horsepower) || 400, 80, 2000);
+      const fBias = clamp(Number(state.frontWeightPct) || 52, 35, 70) / 100;
+      const rBias = 1 - fBias;
+      const isDrift = state.drivingStyle === 'drift';
+      const feelNorm = state.feel / 5; // -1 (tight) to +1 (loose)
+
+      // Power-to-weight display
+      const ptw = (weight / hp).toFixed(2);
+      document.getElementById('powerToWeightBadge').textContent = `${ptw} kg/hp`;
+      document.getElementById('trackDesc').textContent = track.desc;
+      document.getElementById('diffBadge').textContent = state.drivetrain;
+
+      const feelText =
+        state.feel === 0 ? 'Neutral (0)' :
+        state.feel < 0 ? `Tight (${state.feel})` : `Loose (+${state.feel})`;
+      document.getElementById('feelLabel').textContent = feelText;
+
+      // 1. Springs (N/mm equivalent scale ~4.0 to 18.0)
+      const baseSpringTotal = (weight / 115) * track.springMult * tierInfo.stiffness;
+      let springFront = baseSpringTotal * fBias * 1.15;
+      let springRear = baseSpringTotal * rBias * 1.15;
+
+      // Feel adjustment: Loose stiffens rear / softens front slightly
+      springFront *= (1 - feelNorm * 0.08);
+      springRear *= (1 + feelNorm * 0.10);
+
+      if (isDrift) {
+        springFront *= 1.12;
+        springRear *= 0.88; // Softer rear for forward bite while sliding
+      }
+      if (state.drivetrain === 'FWD' && !isDrift) {
+        springRear *= 1.15; // Helps rotate FWD nose
+      }
+
+      springFront = r1(clamp(springFront, 3.5, 20.0));
+      springRear = r1(clamp(springRear, 3.5, 20.0));
+
+      // 2. Ride Height (mm offset relative to stock)
+      const rideFront = Math.round(clamp(
+        track.rideHeightBaseMm - tierInfo.dropLimit * 0.55 + (isDrift ? 8 : 0),
+        -25,
+        35
+      ));
+      const rideRear = Math.round(clamp(
+        rideFront + (state.drivetrain === 'FWD' ? 6 : 3) + (isDrift ? -4 : 0),
+        -25,
+        40
+      ));
+
+      // 3. Dampers (1.0 to 10.0 slider scale)
+      const bumpBase = (1 - track.bumpiness * 0.35) * 6.8 * tierInfo.damper;
+      const bumpFront = r1(clamp(bumpBase * (0.85 + fBias * 0.3), 2.0, 9.8));
+      const bumpRear = r1(clamp(bumpBase * (0.85 + rBias * 0.3) * (isDrift ? 0.88 : 1), 2.0, 9.8));
+
+      const reboundFront = r1(clamp(bumpFront * 1.28 + (feelNorm * -0.3), 2.5, 10.0));
+      const reboundRear = r1(clamp(bumpRear * 1.26 + (feelNorm * 0.3), 2.5, 10.0));
+
+      // 4. Camber (negative degrees)
+      let camberFront = -(1.4 + track.speedLevel * 1.2 + (1 - track.bumpiness) * 0.6);
+      let camberRear = -(0.9 + track.speedLevel * 0.6);
+      if (isDrift) {
+        camberFront = -4.2;
+        camberRear = -0.3; // Flat rear patch for grip & smoke
+      } else {
+        camberFront -= feelNorm * 0.35;
+        camberRear += feelNorm * 0.25;
+      }
+      camberFront = r1(clamp(camberFront, -tierInfo.camberMax - 0.5, -0.5));
+      camberRear = r1(clamp(camberRear, -tierInfo.camberMax, 0.0));
+
+      // 5. Anti-Roll Bar (1 to 10 scale)
+      let arbFront = 5.5 + (fBias - 0.5) * 4 - feelNorm * 1.6;
+      let arbRear = 5.0 + (rBias - 0.5) * 4 + feelNorm * 1.8;
+      if (state.drivetrain === 'FWD') {
+        arbFront -= 0.8;
+        arbRear += 1.4;
+      }
+      if (isDrift) {
+        arbFront += 1.2;
+        arbRear -= 1.0;
+      }
+      arbFront = r1(clamp(arbFront, 1.5, 10.0));
+      arbRear = r1(clamp(arbRear, 1.5, 10.0));
+
+      // 6. Differential & Drivetrain
+      let diffPower = 55;
+      let diffCoast = 35;
+      let diffPreload = 35;
+      let awdFrontSplit = null;
+
+      if (state.drivetrain === 'FWD') {
+        diffPower = isDrift ? 45 : 65;
+        diffCoast = isDrift ? 25 : 22;
+        diffPreload = 40;
+      } else if (state.drivetrain === 'RWD') {
+        diffPower = isDrift ? 95 : 58;
+        diffCoast = isDrift ? 70 : 38;
+        diffPreload = isDrift ? 80 : 35;
+      } else {
+        // AWD
+        diffPower = isDrift ? 85 : 52;
+        diffCoast = isDrift ? 55 : 30;
+        diffPreload = isDrift ? 65 : 38;
+        awdFrontSplit = Math.round(clamp((isDrift ? 18 : 34) - feelNorm * 8, 10, 50));
+      }
+      // Adjust lightly with feel
+      if (!isDrift) {
+        diffPower = Math.round(clamp(diffPower + feelNorm * 8, 15, 100));
+        diffCoast = Math.round(clamp(diffCoast - feelNorm * 10, 10, 90));
+      }
+
+      // 7. Gearing & Aero
+      const powerFactor = clamp((hp - 300) / 1000, -0.15, 0.35);
+      const finalDriveNum = r1(clamp(3.75 + track.finalDriveBias - powerFactor + (isDrift ? 0.35 : 0), 2.7, 4.9));
+      const finalDriveBiasLabel =
+        finalDriveNum >= 3.95 ? 'Short (Accel)' :
+        finalDriveNum <= 3.45 ? 'Tall (Top Speed)' : 'Balanced';
+
+      const aeroFront = Math.round(clamp(
+        (isDrift ? 20 : 40 + track.speedLevel * 25 + feelNorm * 12),
+        10, 100
+      ));
+      const aeroRear = Math.round(clamp(
+        (isDrift ? 25 : 48 + track.speedLevel * 30 - feelNorm * 12),
+        10, 100
+      ));
+
+      // 8. Actionable Tuning Tip
+      const tipParts = [];
+      if (isDrift) {
+        tipParts.push(`High front camber (${camberFront}°) and near-zero rear camber keep steering responsive while maximizing rear bite at angle.`);
+        tipParts.push(`Shorter final drive (${finalDriveNum}) helps maintain wheelspin through ${track.name}.`);
+      } else {
+        if (track.bumpiness > 0.7) {
+          tipParts.push(`${track.name} is bumpy—softer springs and +${rideFront}mm/${rideRear}mm ride height keep tires planted over crests.`);
+        } else if (track.speedLevel > 0.8) {
+          tipParts.push(`On ${track.name}, stiffer springs and a taller ${finalDriveNum} final drive stabilize aero and maximize top-end speed.`);
+        } else {
+          tipParts.push(`Balanced stiffness matched to your ${Math.round(fBias * 100)}%/${Math.round(rBias * 100)}% weight split gives predictable mid-corner rotation.`);
+        }
+        if (state.drivetrain === 'FWD') {
+          tipParts.push(`Stiffer rear ARB (${arbRear}) fights FWD understeer on throttle.`);
+        } else if (state.drivetrain === 'AWD') {
+          tipParts.push(`Setting AWD torque split to ${awdFrontSplit}% F / ${100 - awdFrontSplit}% R sharpens corner exit.`);
+        }
+      }
+
+      lastGeneratedTune = {
+        car: {
+          name: state.carName,
+          drivetrain: state.drivetrain,
+          weight_kg: weight,
+          horsepower: hp,
+          weight_distribution_front: r1(fBias),
+          suspension_tier: state.tier
+        },
+        track: {
+          id: track.id,
+          name: track.name,
+          surface: track.surface
+        },
+        style: state.drivingStyle,
+        feel_offset: state.feel,
+        suspension: {
+          ride_height_mm: { front: rideFront, rear: rideRear },
+          spring_stiffness: { front: springFront, rear: springRear },
+          damper_bump: { front: bumpFront, rear: bumpRear },
+          damper_rebound: { front: reboundFront, rear: reboundRear },
+          camber_deg: { front: camberFront, rear: camberRear },
+          anti_roll_bar: { front: arbFront, rear: arbRear }
+        },
+        differential: {
+          power_lock_pct: diffPower,
+          coast_lock_pct: diffCoast,
+          preload: diffPreload,
+          awd_front_torque_pct: awdFrontSplit
+        },
+        gearing_and_aero: {
+          final_drive_ratio: finalDriveNum,
+          final_drive_bias: finalDriveBiasLabel,
+          aero_front_pct: aeroFront,
+          aero_rear_pct: aeroRear
+        }
+      };
+
+      renderOutputs(lastGeneratedTune, tipParts.join(' '));
+    }
+
+    // Visual Gauge Row Builder
+    function makeDualRow(label, frontVal, rearVal, unit, maxScale, colorClass = 'bg-rose-600') {
+      const fPct = clamp((Math.abs(frontVal) / maxScale) * 100, 4, 100);
+      const rPct = clamp((Math.abs(rearVal) / maxScale) * 100, 4, 100);
+      return `
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="font-semibold text-slate-700 dark:text-slate-200">${label}</span>
+            <span class="font-mono font-bold text-slate-900 dark:text-white">
+              F: ${frontVal}${unit} <span class="text-slate-400 mx-1">/</span> R: ${rearVal}${unit}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div class="gauge-bar-fill h-full rounded-full ${colorClass}" style="width:${fPct}%"></div>
+            </div>
+            <div class="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div class="gauge-bar-fill h-full rounded-full bg-blue-600" style="width:${rPct}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function makeSingleStatCard(label, value, unit, pct, barColor) {
+      return `
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">${label}</span>
+            <span class="text-sm font-mono font-extrabold text-slate-900 dark:text-white">${value}${unit}</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div class="gauge-bar-fill h-full rounded-full ${barColor}" style="width:${clamp(pct, 4, 100)}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOutputs(tune, tip) {
+      document.getElementById('tuningTipText').textContent = tip;
+
+      const s = tune.suspension;
+      document.getElementById('suspensionOutputs').innerHTML =
+        makeDualRow('Ride Height', s.ride_height_mm.front, s.ride_height_mm.rear, ' mm', 40) +
+        makeDualRow('Spring Stiffness', s.spring_stiffness.front, s.spring_stiffness.rear, ' N/mm', 20) +
+        makeDualRow('Damper Bump', s.damper_bump.front, s.damper_bump.rear, '', 10) +
+        makeDualRow('Damper Rebound', s.damper_rebound.front, s.damper_rebound.rear, '', 10) +
+        makeDualRow('Camber Angle', s.camber_deg.front, s.camber_deg.rear, '°', 5) +
+        makeDualRow('Anti-Roll Bar', s.anti_roll_bar.front, s.anti_roll_bar.rear, '', 10);
+
+      const d = tune.differential;
+      let diffHtml =
+        makeSingleStatCard('Power Lock', d.power_lock_pct, '%', d.power_lock_pct, 'bg-rose-600') +
+        makeSingleStatCard('Coast Lock', d.coast_lock_pct, '%', d.coast_lock_pct, 'bg-blue-600') +
+        makeSingleStatCard('Preload', d.preload, '', d.preload, 'bg-amber-500');
+
+      if (d.awd_front_torque_pct !== null) {
+        diffHtml += makeSingleStatCard(
+          'AWD Split (F / R)',
+          `${d.awd_front_torque_pct} / ${100 - d.awd_front_torque_pct}`,
+          '%',
+          d.awd_front_torque_pct,
+          'bg-emerald-500'
+        );
+      }
+      document.getElementById('diffOutputs').innerHTML = diffHtml;
+
+      const g = tune.gearing_and_aero;
+      document.getElementById('aeroGearingOutputs').innerHTML = `
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Final Drive</div>
+          <div class="text-lg font-mono font-extrabold mt-0.5">${g.final_drive_ratio}</div>
+          <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">${g.final_drive_bias}</div>
+        </div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Front Aero</div>
+          <div class="text-lg font-mono font-extrabold mt-0.5">${g.aero_front_pct}%</div>
+          <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 mt-1.5 overflow-hidden">
+            <div class="gauge-bar-fill h-full rounded-full bg-rose-600" style="width:${g.aero_front_pct}%"></div>
+          </div>
+        </div>
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 p-3">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Rear Aero</div>
+          <div class="text-lg font-mono font-extrabold mt-0.5">${g.aero_rear_pct}%</div>
+          <div class="h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 mt-1.5 overflow-hidden">
+            <div class="gauge-bar-fill h-full rounded-full bg-blue-600" style="width:${g.aero_rear_pct}%"></div>
+          </div>
+        </div>
+      `;
+
+      // Update JSON preview if open
+      const jsonOut = document.getElementById('jsonOutput');
+      if (jsonOut) {
+        jsonOut.textContent = JSON.stringify(tune, null, 2);
+      }
+    }
+
+    // Clipboard fallback using execCommand (iframe-safe)
+    function copyTextToClipboard(text, message) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(message || 'Copied to clipboard!');
+      } catch (err) {
+        showToast('Copy failed.');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function buildTextSummary(t) {
+      const s = t.suspension;
+      const d = t.differential;
+      const g = t.gearing_and_aero;
+      return [
+        `ApexTune Setup — ${t.car.name}`,
+        `Car: ${t.car.drivetrain} | ${t.car.horsepower}hp | ${t.car.weight_kg}kg | ${Math.round(t.car.weight_distribution_front * 100)}% Front`,
+        `Track: ${t.track.name} (${t.style.toUpperCase()})`,
+        `--- Suspension ---`,
+        `Ride Height: F ${s.ride_height_mm.front}mm / R ${s.ride_height_mm.rear}mm`,
+        `Springs: F ${s.spring_stiffness.front} / R ${s.spring_stiffness.rear} N/mm`,
+        `Bump: F ${s.damper_bump.front} / R ${s.damper_bump.rear}`,
+        `Rebound: F ${s.damper_rebound.front} / R ${s.damper_rebound.rear}`,
+        `Camber: F ${s.camber_deg.front}° / R ${s.camber_deg.rear}°`,
+        `Anti-Roll Bar: F ${s.anti_roll_bar.front} / R ${s.anti_roll_bar.rear}`,
+        `--- Diff & Drivetrain ---`,
+        `Power: ${d.power_lock_pct}% | Coast: ${d.coast_lock_pct}% | Preload: ${d.preload}`,
+        d.awd_front_torque_pct !== null ? `AWD Split: ${d.awd_front_torque_pct}% F / ${100 - d.awd_front_torque_pct}% R` : null,
+        `--- Gearing & Aero ---`,
+        `Final Drive: ${g.final_drive_ratio} (${g.final_drive_bias})`,
+        `Aero: F ${g.aero_front_pct}% / R ${g.aero_rear_pct}%`
+      ].filter(Boolean).join('\n');
+    }
+
+    // Event Listeners
+    function bindEvents() {
+      // Theme Toggle
+      const themeBtn = document.getElementById('themeToggleBtn');
+      const htmlEl = document.documentElement;
+      const updateThemeUI = () => {
+        const isDark = htmlEl.classList.contains('dark');
+        document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+        document.getElementById('themeLabel').textContent = isDark ? 'Light' : 'Dark';
+      };
+      themeBtn.addEventListener('click', () => {
+        htmlEl.classList.toggle('dark');
+        updateThemeUI();
+      });
+      updateThemeUI();
+
+      // Car Preset Change
+      document.getElementById('carPreset').addEventListener('change', (e) => {
+        const val = e.target.value;
+        state.selectedCarId = val;
+        const found = [...activePresetCars, ...customCars].find(c => c.id === val);
+        if (found) {
+          state.carName = found.name;
+          state.drivetrain = found.drivetrain;
+          state.weightKg = found.weightKg;
+          state.horsepower = found.horsepower;
+          state.frontWeightPct = found.frontWeightPct;
+          state.tier = found.tier || 'race';
+          syncInputsFromState();
+        }
+        toggleDeleteBtn();
+        calculateTune();
+      });
+
+      // Manual Sync Cars Button
+      document.getElementById('syncCarsBtn').addEventListener('click', () => {
+        loadExternalCarsAndTracks({ showFeedback: true });
+      });
+
+      // Manual Input Listeners
+      ['carName', 'drivetrain', 'weightKg', 'horsepower', 'frontWeightPct'].forEach(id => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state[id] = e.target.value;
+          calculateTune();
+        });
+      });
+
+      // Tier Buttons
+      document.querySelectorAll('.tier-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.tier = btn.dataset.tier;
+          syncInputsFromState();
+          calculateTune();
+        });
+      });
+
+      // Save Custom Car
+      document.getElementById('saveCustomCarBtn').addEventListener('click', () => {
+        const name = (state.carName || 'My Custom Car').trim();
+        const newCar = {
+          id: 'custom_' + Date.now(),
+          name,
+          drivetrain: state.drivetrain,
+          weightKg: Number(state.weightKg) || 1300,
+          horsepower: Number(state.horsepower) || 400,
+          frontWeightPct: Number(state.frontWeightPct) || 52,
+          tier: state.tier
+        };
+        customCars.push(newCar);
+        saveCustomCarsToStorage();
+        state.selectedCarId = newCar.id;
+        renderCarPresets();
+        showToast(`Saved "${name}" to device!`);
+      });
+
+      // Delete Custom Car
+      document.getElementById('deleteCustomCarBtn').addEventListener('click', () => {
+        customCars = customCars.filter(c => c.id !== state.selectedCarId);
+        saveCustomCarsToStorage();
+        state.selectedCarId = activePresetCars[0].id;
+        const first = activePresetCars[0];
+        Object.assign(state, {
+          carName: first.name,
+          drivetrain: first.drivetrain,
+          weightKg: first.weightKg,
+          horsepower: first.horsepower,
+          frontWeightPct: first.frontWeightPct,
+          tier: first.tier
+        });
+        renderCarPresets();
+        syncInputsFromState();
+        calculateTune();
+        showToast('Custom car deleted.');
+      });
+
+      // Track Select
+      document.getElementById('trackSelect').addEventListener('change', (e) => {
+        state.trackId = e.target.value;
+        calculateTune();
+      });
+
+      // Style Toggles
+      document.getElementById('styleGripBtn').addEventListener('click', () => {
+        state.drivingStyle = 'grip';
+        syncInputsFromState();
+        calculateTune();
+      });
+      document.getElementById('styleDriftBtn').addEventListener('click', () => {
+        state.drivingStyle = 'drift';
+        syncInputsFromState();
+        calculateTune();
+      });
+
+      // Feel Slider
+      document.getElementById('feelSlider').addEventListener('input', (e) => {
+        state.feel = Number(e.target.value);
+        calculateTune();
+      });
+
+      // Copy Tune
+      document.getElementById('copyTuneBtn').addEventListener('click', () => {
+        if (lastGeneratedTune) {
+          copyTextToClipboard(buildTextSummary(lastGeneratedTune), 'Tune summary copied!');
+        }
+      });
+
+      // Export JSON
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const modal = document.getElementById('jsonModal');
+        modal.classList.toggle('hidden');
+        if (!modal.classList.contains('hidden')) {
+          modal.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+      document.getElementById('closeJsonBtn').addEventListener('click', () => {
+        document.getElementById('jsonModal').classList.add('hidden');
+      });
+      document.getElementById('copyJsonBtn').addEventListener('click', () => {
+        if (lastGeneratedTune) {
+          copyTextToClipboard(JSON.stringify(lastGeneratedTune, null, 2), 'JSON copied!');
+        }
+      });
+      document.getElementById('downloadJsonBtn').addEventListener('click', () => {
+        if (!lastGeneratedTune) return;
+        const blob = new Blob([JSON.stringify(lastGeneratedTune, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `apextune-${state.carName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON file downloaded!');
+      });
+
+      // Reset
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        const d = activePresetCars[1] || activePresetCars[0];
+        state = {
+          selectedCarId: d.id,
+          carName: d.name,
+          drivetrain: d.drivetrain,
+          weightKg: d.weightKg,
+          horsepower: d.horsepower,
+          frontWeightPct: d.frontWeightPct,
+          tier: d.tier || 'race',
+          trackId: activeTracks[0].id,
+          drivingStyle: 'grip',
+          feel: 0
+        };
+        renderCarPresets();
+        syncInputsFromState();
+        calculateTune();
+        showToast('Reset to default setup.');
+      });
+    }
+
+    // Register PWA Service Worker when supported
+    function registerServiceWorkerHook() {
+      if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+          console.warn('Service worker registration skipped/failed:', err);
+        });
+      }
+    }
+
+    // Boot
+    window.onload = function () {
+      renderCarPresets();
+      populateTracks();
+      syncInputsFromState();
+      bindEvents();
+      calculateTune();
+      registerServiceWorkerHook();
+      loadExternalCarsAndTracks({ showFeedback: false });
+    };
+  </script>
+</body>
+</html>
